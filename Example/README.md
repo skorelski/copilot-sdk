@@ -32,6 +32,15 @@ index.html  --POST /api/review (SSE)-->  server.py  -->  Copilot SDK  -->  Copil
   posted diff, and streams `delta`, `tool`, `done` and `error` events as server-sent events.
 - `index.html` renders the Markdown as it streams and counts findings by severity.
 
+## Troubleshooting
+
+- **Terminal seems stuck after "Starting Copilot runtime..."**: on the first run the SDK downloads its
+  runtime, which can stall behind a firewall or proxy. Pre-stage it and watch the progress:
+  `python -m copilot download-runtime --in-process`, then run `python server.py` again.
+- **Page says "Copilot runtime failed"**: the message and the server terminal show the cause
+  (usually sign-in). The page itself still loads, and Simulation mode works either way.
+- `curl http://127.0.0.1:8000/api/health` shows `runtime`: `starting`, `ready` or `error`.
+
 ## Notes
 
 - Environment variable `COPILOT_MODEL` picks the model (default `auto`); `PORT` the port.

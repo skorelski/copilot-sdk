@@ -162,12 +162,30 @@ def sse(event: dict) -> str:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Listen immediately; start the Copilot runtime in the background. The first run can
+    # take a while because the SDK stages its runtime, and a sign-in problem can stall it.
     app.state.client = CopilotClient(mode=MODE)
-    await app.state.client.start()
+    app.state.ready = asyncio.Event()
+    app.state.error = None
+
+    async def boot() -> None:
+        print("Starting Copilot runtime (the first run may download it)...", flush=True)
+        try:
+            await app.state.client.start()
+            print("Copilot runtime ready.", flush=True)
+        except Exception as exc:
+            app.state.error = f"{type(exc).__name__}: {exc}"
+            print(f"Copilot runtime failed to start: {app.state.error}", flush=True)
+        finally:
+            app.state.ready.set()
+
+    boot_task = asyncio.create_task(boot())
     try:
         yield
     finally:
-        await app.state.client.stop()
+        boot_task.cancel()
+        if app.state.ready.is_set() and not app.state.error:
+            await app.state.client.stop()
 
 
 app = FastAPI(lifespan=lifespan)
@@ -181,12 +199,22 @@ async def index():
 
 @app.get("/api/health")
 async def health():
-    return {"ok": True, "model": MODEL}
+    if not app.state.ready.is_set():
+        runtime = "starting"
+    else:
+        runtime = "error" if app.state.error else "ready"
+    return {"ok": True, "model": MODEL, "runtime": runtime, "error": app.state.error}
 
 
 @app.post("/api/review")
 async def review(req: ReviewRequest):
     async def stream():
+        if not app.state.ready.is_set():
+            yield sse({"type": "delta", "text": ""})  # keep the connection open while waiting
+        await app.state.ready.wait()
+        if app.state.error:
+            yield sse({"type": "error", "message": "Copilot runtime failed to start: " + app.state.error})
+            return
         async with LOCK:
             loop = asyncio.get_running_loop()
             queue: asyncio.Queue = asyncio.Queue()
