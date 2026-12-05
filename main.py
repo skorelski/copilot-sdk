@@ -65,16 +65,15 @@ async def main(repo: str, revision_range: str) -> None:
     global REPO
     REPO = Path(repo).resolve()
 
-    client = CopilotClient()
+    client = CopilotClient(mode="coding-agent")
     await client.start()
     try:
         session = await client.create_session(
             # NOTE: approve_all also approves the CLI's built-in tools (shell, file
             # writes). Fine for a throwaway demo; use a stricter handler in real use.
-            on_permission_request=PermissionHandler.approve_all,
+            permissions={"on_request": PermissionHandler.approve_all},
             model="auto",
-            streaming=True,
-            tools=[git_log, git_diff_stat],
+            tools={"definitions": [git_log, git_diff_stat]},
         )
 
         def on_event(event):

@@ -1,2 +1,2 @@
-github-copilot-sdk
+microsoft-copilot-sdk
 pydantic>=2
