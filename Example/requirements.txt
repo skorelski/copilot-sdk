@@ -1,4 +1,4 @@
-github-copilot-sdk
+microsoft-copilot-sdk
 fastapi
 uvicorn
 pydantic>=2

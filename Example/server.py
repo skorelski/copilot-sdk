@@ -1,9 +1,10 @@
 """Backend for the Copilot SDK review lab.
 
-Wraps the GitHub Copilot SDK behind one streaming endpoint so the HTML page can run
-real reviews. Run:  python server.py   then open http://127.0.0.1:8000
+Wraps the Copilot SDK (microsoft-copilot-sdk, v2 API) behind one streaming endpoint so
+the HTML page can run real reviews. Run:  python server.py   then open http://127.0.0.1:8000
 
-Binds to localhost only: the permission handler below approves everything.
+Binds to localhost only. The agent is limited to the three tools below via
+`available_tools`; the permission handler still approves whatever it is offered.
 """
 
 import asyncio
@@ -14,9 +15,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
-from copilot import CopilotClient
+from copilot import CopilotClient, define_tool
 from copilot.session import PermissionHandler
-from copilot.tools import define_tool
+from copilot.session_events import AssistantMessageDeltaData
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
@@ -24,7 +25,10 @@ from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).parent
 MODEL = os.environ.get("COPILOT_MODEL", "auto")
+MODE = os.environ.get("COPILOT_MODE", "coding-agent")  # v2 requires a mode: coding-agent | empty
+REVIEW_TIMEOUT = float(os.environ.get("REVIEW_TIMEOUT", "300"))  # send_and_wait defaults to 60s
 MAX_DIFF = 60_000
+TOOL_NAMES = ["list_changed_files", "scan_for_secrets", "get_added_lines"]
 
 # One review at a time: the tools below read the "current" diff from this dict.
 CURRENT: dict = {"files": {}, "emit": None}
@@ -130,8 +134,8 @@ async def get_added_lines(params: FileParams) -> str:
 # ---------- prompt ----------
 
 INSTRUCTIONS = """You are a careful senior code reviewer.
-Inspect the pull request using ONLY the tools list_changed_files, scan_for_secrets and
-get_added_lines. Do not use shell or file tools; the diff is your only input.
+Inspect the pull request using the tools list_changed_files, scan_for_secrets and
+get_added_lines. The diff is your only input.
 
 Reply in Markdown with exactly these sections:
 ## Summary
@@ -158,7 +162,7 @@ def sse(event: dict) -> str:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.client = CopilotClient()
+    app.state.client = CopilotClient(mode=MODE)
     await app.state.client.start()
     try:
         yield
@@ -198,37 +202,40 @@ async def review(req: ReviewRequest):
                 f"Extra instructions from the user: {req.instructions or 'none'}\n\n"
                 f"Review this pull request.\n\n```diff\n{req.diff}\n```"
             )
+            def on_event(event) -> None:
+                if isinstance(event.data, AssistantMessageDeltaData):
+                    push({"type": "delta", "text": event.data.delta_content})
+
             task = None
+            session = None
             try:
-                async with await app.state.client.create_session(
-                    on_permission_request=PermissionHandler.approve_all,
+                session = await app.state.client.create_session(
                     model=MODEL,
-                    streaming=True,
-                    tools=[list_changed_files, scan_for_secrets, get_added_lines],
-                ) as session:
-                    from copilot.session_events import SessionEventType
-
-                    def on_event(event):
-                        if event.type == SessionEventType.ASSISTANT_MESSAGE_DELTA:
-                            push({"type": "delta", "text": event.data.delta_content})
-
-                    session.on(on_event)
-                    task = asyncio.create_task(session.send_and_wait(prompt))
-                    task.add_done_callback(
-                        lambda t: push({"type": "error", "message": str(t.exception())})
-                        if not t.cancelled() and t.exception()
-                        else push({"type": "done"})
-                    )
-                    while True:
-                        event = await queue.get()
-                        yield sse(event)
-                        if event["type"] in ("done", "error"):
-                            break
+                    permissions={"on_request": PermissionHandler.approve_all},
+                    tools={
+                        "definitions": [list_changed_files, scan_for_secrets, get_added_lines],
+                        "available_tools": TOOL_NAMES,  # no shell or file tools for the agent
+                    },
+                    events={"streaming": True, "on_event": on_event},
+                )
+                task = asyncio.create_task(session.send_and_wait(prompt, timeout=REVIEW_TIMEOUT))
+                task.add_done_callback(
+                    lambda t: push({"type": "error", "message": str(t.exception())})
+                    if not t.cancelled() and t.exception()
+                    else push({"type": "done"})
+                )
+                while True:
+                    event = await queue.get()
+                    yield sse(event)
+                    if event["type"] in ("done", "error"):
+                        break
             except Exception as exc:  # surface SDK/startup errors to the page
                 yield sse({"type": "error", "message": str(exc)})
             finally:
                 if task and not task.done():
                     task.cancel()
+                if session:
+                    await session.disconnect()
                 CURRENT["emit"] = None
 
     return StreamingResponse(stream(), media_type="text/event-stream",

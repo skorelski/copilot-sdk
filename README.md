@@ -1,4 +1,4 @@
-# Release-notes agent (GitHub Copilot SDK)
+# Release-notes agent (Copilot SDK, v2)
 
 A small agent that turns a git history range into grouped release notes.
 It shows the core SDK pieces: client, session, custom tools, streaming events.
@@ -15,14 +15,13 @@ python main.py /path/to/repo v1.2.0..HEAD
 ```
 
 ## How it works
-1. `CopilotClient` starts the Copilot CLI in server mode and manages its lifecycle.
-2. `create_session` configures the model, streaming, and two custom tools
+1. `CopilotClient(mode="coding-agent")` starts the Copilot runtime and manages its lifecycle.
+2. `create_session` configures the model, permissions, streaming events, and two custom tools
    (`git_log`, `git_diff_stat`), each with a Pydantic schema for its parameters.
 3. The agent decides when to call the tools, then streams Markdown back via
-   `assistant.message_delta` events.
+   streamed `AssistantMessageDeltaData` events.
 
 ## Notes
-- The SDK API here follows GitHub's quickstart. The PyPI package `github-copilot-sdk`
-  is marked deprecated in favor of `microsoft-copilot-sdk`; check the migration
-  guide before adopting this in a real project.
-- `approve_all` is demo-grade. Restrict permissions before pointing this at anything important.
+- Uses `microsoft-copilot-sdk` (v2). The old `github-copilot-sdk` package is deprecated;
+  uninstall it first with `pip uninstall github-copilot-sdk`.
+- The agent is limited to the two git tools via `available_tools`; `approve_all` only sees those.

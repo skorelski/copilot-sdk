@@ -1,4 +1,4 @@
-"""Release-notes agent built on the GitHub Copilot SDK.
+"""Release-notes agent built on the Copilot SDK (microsoft-copilot-sdk, v2 API).
 
 Point it at any git repo and a revision range; the agent calls two custom,
 read-only tools (git log, git diff --stat) and writes grouped release notes.
@@ -12,10 +12,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from copilot import CopilotClient
+from copilot import CopilotClient, define_tool
 from copilot.session import PermissionHandler
-from copilot.session_events import SessionEventType
-from copilot.tools import define_tool
+from copilot.session_events import AssistantMessageDeltaData
 from pydantic import BaseModel, Field
 
 REPO: Path = Path(".")
@@ -65,30 +64,31 @@ async def main(repo: str, revision_range: str) -> None:
     global REPO
     REPO = Path(repo).resolve()
 
-    client = CopilotClient(mode="coding-agent")
-    await client.start()
-    try:
+    def on_event(event):
+        if isinstance(event.data, AssistantMessageDeltaData):
+            sys.stdout.write(event.data.delta_content)
+            sys.stdout.flush()
+
+    # v2: `mode` is required. "coding-agent" is the old default behavior.
+    async with CopilotClient(mode="coding-agent") as client:
         session = await client.create_session(
-            # NOTE: approve_all also approves the CLI's built-in tools (shell, file
-            # writes). Fine for a throwaway demo; use a stricter handler in real use.
-            permissions={"on_request": PermissionHandler.approve_all},
             model="auto",
-            tools={"definitions": [git_log, git_diff_stat]},
+            # approve_all is fine for a demo; the agent is limited to our two tools below.
+            permissions={"on_request": PermissionHandler.approve_all},
+            tools={
+                "definitions": [git_log, git_diff_stat],
+                "available_tools": ["git_log", "git_diff_stat"],
+            },
+            events={"streaming": True, "on_event": on_event},
         )
-
-        def on_event(event):
-            if event.type == SessionEventType.ASSISTANT_MESSAGE_DELTA:
-                sys.stdout.write(event.data.delta_content)
-                sys.stdout.flush()
-            elif event.type == SessionEventType.SESSION_IDLE:
-                print()
-
-        session.on(on_event)
-        await session.send_and_wait(
-            f"{SYSTEM_PROMPT}\n\nWrite release notes for revision range: {revision_range}"
-        )
-    finally:
-        await client.stop()
+        try:
+            await session.send_and_wait(
+                f"{SYSTEM_PROMPT}\n\nWrite release notes for revision range: {revision_range}",
+                timeout=300,  # default is 60s
+            )
+            print()
+        finally:
+            await session.disconnect()
 
 
 if __name__ == "__main__":

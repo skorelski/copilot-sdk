@@ -4,7 +4,7 @@ An HTML page that runs code-review scenarios (PR review, security audit, test ga
 breaking-change check, or your own diff) in two modes:
 
 - **Simulation**: runs entirely in the browser with canned reviews. No setup.
-- **Live**: the page calls a small Python backend that drives the GitHub Copilot SDK.
+- **Live**: the page calls a small Python backend that drives the Copilot SDK.
 
 ## Run it
 
@@ -17,7 +17,7 @@ Open http://127.0.0.1:8000. If the backend is reachable the page switches to Liv
 automatically. You can also open `index.html` directly and type the backend URL.
 
 Requirements: Python 3.11+, a GitHub Copilot subscription (free tier works with limited
-usage), Copilot CLI authenticated (the Python SDK bundles the CLI).
+usage), Copilot CLI authenticated (the SDK stages its runtime on first use).
 
 ## How it fits together
 
@@ -35,10 +35,12 @@ index.html  --POST /api/review (SSE)-->  server.py  -->  Copilot SDK  -->  Copil
 ## Notes
 
 - Environment variable `COPILOT_MODEL` picks the model (default `auto`); `PORT` the port.
-- The backend binds to localhost and uses `PermissionHandler.approve_all`, which also
-  approves the CLI's built-in shell and file tools. The prompt tells the agent to use only
-  the three tools, but that is an instruction, not a guarantee. Write a stricter permission
-  handler before exposing this beyond your machine.
+- The backend binds to localhost. The agent is restricted to the three review tools with
+  `tools={"available_tools": [...]}`, so it gets no shell or file tools. The permission handler is
+  still `approve_all` (it only ever sees requests for those tools); write a stricter one before
+  exposing this beyond your machine.
+- Environment variables: `COPILOT_MODE` (`coding-agent` default, or `empty`) and
+  `REVIEW_TIMEOUT` seconds (default 300; the SDK's own default is 60).
 - One review runs at a time (the tools read the "current" diff from a module-level dict).
-- The API calls follow GitHub's quickstart. The PyPI package `github-copilot-sdk` is marked
-  deprecated in favor of `microsoft-copilot-sdk`; check its migration guide.
+- Uses `microsoft-copilot-sdk` (v2 API). The old `github-copilot-sdk` package is deprecated.
+  Uninstall it first: `pip uninstall github-copilot-sdk`.
