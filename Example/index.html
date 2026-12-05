@@ -260,8 +260,13 @@ function append(t){state.md+=t;$('out').innerHTML=mdRender(state.md);const c={hi
 
 function base(){return $('url').value.trim().replace(/\/$/,'')}
 function setStatus(kind,text){$('status').className='pill '+kind;$('status').lastChild.textContent=text}
+let healthTimer=null;
 async function checkHealth(){if(state.mode!=='live'&&state.health===undefined)setStatus('','Checking backend');
- try{const r=await fetch(base()+'/api/health',{signal:AbortSignal.timeout(2500)});const j=await r.json();state.health=j;setStatus('ok','Backend connected · model '+j.model)}
+ clearTimeout(healthTimer);
+ try{const r=await fetch(base()+'/api/health',{signal:AbortSignal.timeout(2500)});const j=await r.json();state.health=j;
+  if(j.runtime==='starting'){setStatus('','Backend up · Copilot runtime starting…');healthTimer=setTimeout(checkHealth,2000)}
+  else if(j.runtime==='error'){setStatus('off','Copilot runtime failed: '+(j.error||'see server terminal'))}
+  else setStatus('ok','Backend connected · model '+j.model)}
  catch{state.health=null;setStatus('off','Backend not reachable')}return state.health}
 function setMode(m){state.mode=m;$('m-sim').classList.toggle('on',m==='sim');$('m-live').classList.toggle('on',m==='live');$('url').hidden=m!=='live';
  $('run').textContent=m==='live'?'Run live review':'Run simulated review';if(m==='live')checkHealth();hideBanner()}
