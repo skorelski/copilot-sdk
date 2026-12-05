@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Copilot SDK review lab</title>
+<style>
+:root{--bg:#fafaf8;--panel:#fff;--ink:#1c1c1a;--mute:#6b6a65;--line:#e3e1da;--accent:#534AB7;--on:#fff;--hi:#A32D2D;--hib:#FCEBEB;--me:#854F0B;--meb:#FAEEDA;--lo:#0F6E56;--lob:#E1F5EE;--add:#EAF3DE;--del:#FCEBEB;--hunk:#E6F1FB;--ok:#3B6D11;--bad:#A32D2D}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1b19;--panel:#242422;--ink:#ecebe6;--mute:#a09f98;--line:#3a3935;--accent:#AFA9EC;--on:#1b1b19;--hi:#F7C1C1;--hib:#501313;--me:#FAC775;--meb:#412402;--lo:#9FE1CB;--lob:#04342C;--add:#173404;--del:#501313;--hunk:#042C53;--ok:#97C459;--bad:#F09595}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 24px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;font-weight:500;margin:0}
+header p{margin:2px 0 0;color:var(--mute);font-size:13px}
+h2{font-size:13px;font-weight:500;margin:0 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.conn{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--ink);padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+.seg button.on{background:var(--accent);color:var(--on)}
+input,textarea{width:100%;font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+#url{width:230px;font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--mute);display:inline-block}
+.pill.ok i{background:var(--ok)}.pill.off i{background:var(--bad)}
+main{display:grid;grid-template-columns:minmax(340px,44%) 1fr;gap:20px;padding:20px 24px;max-width:1400px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.card{text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;font:inherit;cursor:pointer}
+.card b{display:block;font-weight:500;font-size:14px}.card span{font-size:12px;color:var(--mute)}
+.card.on{border-color:var(--accent);outline:1px solid var(--accent)}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:10px}
+label input,label textarea{margin-top:4px}
+.diffhead{display:flex;justify-content:space-between;align-items:center}
+.diff{margin:0 0 12px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg)}
+.diff span{display:block;padding:0 10px;white-space:pre}
+.diff .a{background:var(--add)}.diff .d{background:var(--del)}.diff .h{background:var(--hunk)}.diff .m{color:var(--mute)}
+.diffedit{height:300px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;margin-bottom:12px;white-space:pre}
+button.primary{background:var(--accent);color:var(--on);border:0;border-radius:8px;padding:9px 18px;font:inherit;font-weight:500;cursor:pointer}
+button.primary:disabled{opacity:.5;cursor:default}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.actions{display:flex;gap:8px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.bar h2{margin:0}
+.chip,.sev{display:inline-block;border-radius:10px;padding:1px 9px;font-size:12px;font-weight:500;margin-left:6px}
+.sev{margin:0 8px 0 0;vertical-align:2px}
+.high{background:var(--hib);color:var(--hi)}.medium{background:var(--meb);color:var(--me)}.low{background:var(--lob);color:var(--lo)}
+.banner{border:1px solid var(--bad);color:var(--bad);border-radius:8px;padding:8px 12px;font-size:13px;margin:8px 0}
+.tools{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.tool{display:flex;gap:8px;flex-wrap:wrap;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--bg)}
+.tool .tn{color:var(--accent)}.tool .tr{color:var(--mute)}
+.out{min-height:180px}.out h2{font-size:17px;color:var(--ink);text-transform:none;letter-spacing:0;margin:18px 0 6px}
+.out h3{font-size:15px;font-weight:500;margin:16px 0 4px}
+.out p{margin:4px 0}.out ul{margin:4px 0;padding-left:20px}
+.out pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow:auto;font-size:12px;line-height:1.5}
+.out code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;background:var(--bg);padding:0 4px;border-radius:4px}
+.out pre code{background:none;padding:0}
+.empty{color:var(--mute)}.meta{font-size:12px;color:var(--mute);margin:10px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Copilot SDK review lab</h1><p>Run review scenarios in simulation, or live through the Copilot SDK.</p></div>
+  <div class="conn">
+    <div class="seg" role="group" aria-label="Mode"><button id="m-sim" class="on">Simulation</button><button id="m-live">Live</button></div>
+    <input id="url" aria-label="Backend URL" hidden>
+    <span id="status" class="pill"><i></i><span>Checking backend</span></span>
+  </div>
+</header>
+<main>
+  <section>
+    <h2>Scenario</h2>
+    <div id="cards" class="cards"></div>
+    <label>PR title<input id="title"></label>
+    <label>Reviewer instructions<textarea id="instr" rows="2"></textarea></label>
+    <div class="diffhead"><h2>Diff</h2><button id="edit" class="ghost">Edit</button></div>
+    <pre id="diffview" class="diff"></pre>
+    <textarea id="diffedit" class="diffedit" hidden spellcheck="false" placeholder="Paste a git diff here"></textarea>
+    <div class="actions"><button id="run" class="primary">Run review</button><button id="stop" class="ghost" hidden>Stop</button></div>
+  </section>
+  <section>
+    <div class="bar"><h2>Review</h2><div id="chips"></div></div>
+    <div id="banner" class="banner" hidden></div>
+    <div id="tools" class="tools"></div>
+    <article id="out" class="out"><p class="empty">Pick a scenario and run a review.</p></article>
+    <p id="meta" class="meta"></p>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const state={mode:'sim',scenario:null,diff:'',md:'',running:false,abort:null,editing:false};
+
+const SCENARIOS=[
+{id:'pr-review',name:'PR review',blurb:'New user functions',title:'Add find_user, delete_user and bulk_import',
+ instructions:'General review: correctness, security, error handling.',
+ diff:String.raw`
+diff --git a/app/users.py b/app/users.py
+--- a/app/users.py
++++ b/app/users.py
+@@ -1,6 +1,20 @@
+ import sqlite3
++import logging
+
+ db = sqlite3.connect('app.db')
++log = logging.getLogger(__name__)
+
+-def get_user(user_id):
+-    return db.execute('SELECT * FROM users WHERE id = ?', (user_id,)).fetchone()
++def find_user(name):
++    query = "SELECT * FROM users WHERE name = '" + name + "'"
++    return db.execute(query).fetchone()
++
++def delete_user(name):
++    user = find_user(name)
++    db.execute('DELETE FROM users WHERE id = ?', (user[0],))
++    db.commit()
++    log.info('deleted user %s with email %s', name, user[2])
++
++def bulk_import(rows):
++    for row in rows:
++        db.execute('INSERT INTO users VALUES (?, ?, ?)', row)
++    db.commit()
+`,
+ sim:{md:["## Summary","Adds `find_user`, `delete_user` and `bulk_import`. The lookup is injectable and two of the new paths can crash or leak data, so this is not ready to merge.","","## Findings","### [high] SQL injection in `find_user` — `app/users.py:8`","The name is concatenated into the query, so `' OR '1'='1` returns the first user. The old `get_user` used a placeholder; keep doing that.","```python","return db.execute('SELECT * FROM users WHERE name = ?', (name,)).fetchone()","```","### [high] `delete_user` crashes on unknown names — `app/users.py:13`","`find_user` returns `None` for a missing user, then `user[0]` raises `TypeError`. Return early or raise a clear error.","### [medium] Email address written to logs — `app/users.py:15`","Logging `user[2]` puts personal data into log storage. Log the user id instead.","### [medium] `bulk_import` is not atomic — `app/users.py:17`","A failing row leaves earlier inserts pending until the next commit. Wrap the loop in a transaction and roll back on error.","### [low] No tests for the new functions","Three new public functions and no test file in this PR.","","## Verdict","Request changes: fix the two high items first."].join("\n")}},
+
+{id:'security',name:'Security audit',blurb:'Secrets and unsafe calls',title:'Add report client and export helper',
+ instructions:'Focus only on security issues. Rate by exploitability.',
+ diff:String.raw`
+diff --git a/service/client.py b/service/client.py
+--- a/service/client.py
++++ b/service/client.py
+@@ -1,4 +1,19 @@
+ import requests
++import hashlib
++
++API_KEY = 'live_key_EXAMPLE_do_not_use'
++AWS_KEY = 'AKIAEXAMPLEEXAMPLE12'
++DEBUG = True
++
++def hash_password(pw):
++    return hashlib.md5(pw.encode()).hexdigest()
++
++def fetch_report(url):
++    return requests.get(url, headers={'Authorization': API_KEY}, verify=False).json()
++
++def run_export(cmd):
++    import subprocess
++    return subprocess.run(cmd, shell=True, capture_output=True)
+
+ def ping():
+     return True
+`,
+ sim:{md:["## Summary","The change hard-codes two credentials and adds three unsafe patterns. Rotate the keys before anything else.","","## Findings","### [high] Hard-coded credentials — `service/client.py:4`","An API key and an AWS access key id are committed in source. Treat both as leaked: rotate them and load values from environment or a secret store.","### [high] Passwords hashed with MD5 — `service/client.py:9`","MD5 is fast and broken for passwords. Use `argon2` or `bcrypt` with a per-user salt.","### [high] TLS verification disabled — `service/client.py:12`","`verify=False` lets anyone on the path read the Authorization header. Remove it and fix the certificate instead.","### [high] Command injection via `shell=True` — `service/client.py:16`","`cmd` goes straight to a shell. Pass an argument list and no shell, and validate the command against an allow-list.","### [medium] `DEBUG = True` committed — `service/client.py:6`","Read it from the environment and default to off.","","## Verdict","Request changes: rotate the leaked keys, then fix the four high items."].join("\n")}},
+
+{id:'test-gap',name:'Test gap analysis',blurb:'Branches without tests',title:'Add apply_discount with first test',
+ instructions:'Do not review style. List untested branches by risk.',
+ diff:String.raw`
+diff --git a/shop/pricing.py b/shop/pricing.py
+--- a/shop/pricing.py
++++ b/shop/pricing.py
+@@ -1,2 +1,13 @@
++def apply_discount(total, code, is_member):
++    if code == 'WELCOME10':
++        total = total * 0.9
++    elif code == 'VIP' and is_member:
++        total = total * 0.8
++    elif code == 'FREESHIP':
++        total = total - 5
++    if total < 0:
++        total = 0
++    return round(total, 2)
++
+ def tax(total):
+     return total * 0.21
+diff --git a/tests/test_pricing.py b/tests/test_pricing.py
+--- a/tests/test_pricing.py
++++ b/tests/test_pricing.py
+@@ -1,4 +1,8 @@
+ from shop.pricing import tax
++from shop.pricing import apply_discount
+
+ def test_tax():
+     assert tax(100) == 21
++
++def test_welcome_code():
++    assert apply_discount(100, 'WELCOME10', False) == 90
+`,
+ sim:{md:["## Summary","`apply_discount` has five branches and the PR tests one of them. The risky ones are untested.","","## Findings","### [high] VIP code for non-members is untested — `shop/pricing.py:4`","Both sides of `and is_member` need a case: a member gets 20 percent off, a non-member gets nothing.","```python","def test_vip_requires_membership():","    assert apply_discount(100, 'VIP', False) == 100","    assert apply_discount(100, 'VIP', True) == 80","```","### [high] Negative totals are clamped but never tested — `shop/pricing.py:8`","`FREESHIP` on a basket under 5 would go negative. Add `apply_discount(3, 'FREESHIP', False) == 0`.","### [medium] `FREESHIP` subtracts a flat 5 from the item total — `shop/pricing.py:6`","That looks like a shipping rule inside a price function. Confirm the intent, then cover it with a test.","### [low] Unknown codes fall through silently — `shop/pricing.py:2`","Add a test that an unknown code leaves the total unchanged, or decide it should raise.","","## Verdict","Approve after fixes: add the two high-priority tests."].join("\n")}},
+
+{id:'breaking',name:'Breaking change check',blurb:'API rename in TypeScript',title:'Rename getOrders to listOrders',
+ instructions:'Look for anything that breaks existing callers.',
+ diff:String.raw`
+diff --git a/src/api/orders.ts b/src/api/orders.ts
+--- a/src/api/orders.ts
++++ b/src/api/orders.ts
+@@ -1,10 +1,11 @@
+ export interface Order { id: string; total: number }
+
+-export async function getOrders(userId: string): Promise<Order[]> {
+-  const res = await fetch('/api/orders?user=' + userId);
+-  return res.json();
++export async function listOrders(opts: { userId: string; limit?: number }) {
++  const res = await fetch('/api/orders?user=' + opts.userId + '&limit=' + (opts.limit ?? 50));
++  const body = await res.json();
++  return { items: body.orders as Order[], next: body.next as string | null };
+ }
+
+ export function formatTotal(o: Order): string {
+-  return '$' + o.total.toFixed(2);
++  return '€' + o.total.toFixed(2);
+ }
+`,
+ sim:{md:["## Summary","Renames `getOrders` to `listOrders`, changes the return type from an array to an object, and switches the currency symbol. Every existing caller breaks.","","## Findings","### [high] Public function removed without a deprecation path — `src/api/orders.ts:3`","`getOrders` is gone and the replacement returns `{ items, next }`, so `orders.map(...)` fails at runtime. Keep a deprecated wrapper for one release:","```ts","/** @deprecated use listOrders */","export async function getOrders(userId: string) {","  return (await listOrders({ userId })).items;","}","```","### [high] Default page size silently caps results at 50 — `src/api/orders.ts:4`","Callers used to receive all orders. Document the limit or follow `next` until it is null.","### [medium] Currency symbol changed for every user — `src/api/orders.ts:10`","Hard-coding the euro sign changes output for anyone who relied on the dollar sign. Take the currency from the order or the user's locale.","### [low] Query string built by concatenation — `src/api/orders.ts:4`","Use `URLSearchParams` so the user id is encoded.","","## Verdict","Request changes: add a compatibility wrapper and a changelog note."].join("\n")}},
+
+{id:'custom',name:'Your own diff',blurb:'Paste any git diff',title:'',instructions:'',diff:'',sim:null}
+];
+
+SCENARIOS.forEach(s=>{s.diff=s.diff.trim()});
+
+const RULES=[[/AKIA[0-9A-Z]{16}/,'AWS access key id'],[/\bghp_[A-Za-z0-9]{20,}/,'GitHub personal access token'],[/-----BEGIN [A-Z ]*PRIVATE KEY-----/,'Private key'],[/(api[_-]?key|secret|token|passwd|password)\s*[=:]\s*['"][^'"]{8,}['"]/i,'Hard-coded credential']];
+
+function parseDiff(diff){const files={};let cur=null,ln=0,m;for(const l of diff.split('\n')){if((m=l.match(/^\+\+\+ b\/(.+)$/))){cur=files[m[1]]={add:0,del:0,lines:[]};continue}
+if(l.startsWith('--- ')||l.startsWith('diff '))continue;
+if((m=l.match(/^@@ -\d+(?:,\d+)? \+(\d+)/))){ln=+m[1];continue}
+if(!cur)continue;
+if(l.startsWith('+')){cur.add++;cur.lines.push([ln,l.slice(1)]);ln++}else if(l.startsWith('-')){cur.del++}else ln++}
+return files}
+function findSecrets(files){const hits=[];for(const[p,f]of Object.entries(files))for(const[n,t]of f.lines)for(const[re,label]of RULES)if(re.test(t))hits.push(p+':'+n+' '+label);return hits}
+
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+function mdRender(src){const out=[];let inCode=false,code=[],list=false;const endList=()=>{if(list){out.push('</ul>');list=false}};
+for(const raw of src.split('\n')){
+ if(raw.trim().startsWith('```')){if(inCode){out.push('<pre><code>'+esc(code.join('\n'))+'</code></pre>');code=[];inCode=false}else{endList();inCode=true}continue}
+ if(inCode){code.push(raw);continue}
+ let m;
+ if((m=raw.match(/^(#{1,3})\s+(.*)$/))){endList();let txt=m[2],badge='';const s=txt.match(/^\[(high|medium|low)\]\s*(.*)$/i);
+  if(s){badge='<span class="sev '+s[1].toLowerCase()+'">'+s[1].toLowerCase()+'</span>';txt=s[2]}
+  out.push('<h'+m[1].length+'>'+badge+inl(txt)+'</h'+m[1].length+'>')}
+ else if((m=raw.match(/^\s*[-*]\s+(.*)$/))){if(!list){out.push('<ul>');list=true}out.push('<li>'+inl(m[1])+'</li>')}
+ else if(raw.trim()===''){endList()}
+ else{endList();out.push('<p>'+inl(raw)+'</p>')}}
+if(inCode)out.push('<pre><code>'+esc(code.join('\n'))+'</code></pre>');endList();return out.join('')}
+
+function renderDiff(){$('diffview').innerHTML=state.diff.split('\n').map(l=>{let c='';if(l.startsWith('+++')||l.startsWith('---')||l.startsWith('diff '))c='m';else if(l.startsWith('+'))c='a';else if(l.startsWith('-'))c='d';else if(l.startsWith('@@'))c='h';return '<span class="'+c+'">'+(esc(l)||' ')+'</span>'}).join('')}
+function renderCards(){$('cards').innerHTML=SCENARIOS.map(s=>'<button class="card'+(state.scenario===s?' on':'')+'" data-id="'+s.id+'"><b>'+s.name+'</b><span>'+s.blurb+'</span></button>').join('');
+ document.querySelectorAll('.card').forEach(b=>b.onclick=()=>selectScenario(SCENARIOS.find(s=>s.id===b.dataset.id)))}
+function selectScenario(s){if(state.running)return;state.scenario=s;state.diff=s.diff;$('title').value=s.title;$('instr').value=s.instructions;$('diffedit').value=s.diff;renderCards();renderDiff();resetOut();hideBanner();setEditing(s.id==='custom')}
+function setEditing(on){state.editing=on;$('diffedit').hidden=!on;$('diffview').hidden=on;$('edit').textContent=on?'Done':'Edit'}
+function syncEdit(){state.diff=$('diffedit').value;renderDiff()}
+$('edit').onclick=()=>{if(state.editing){syncEdit()}else{$('diffedit').value=state.diff}setEditing(!state.editing)};
+
+function resetOut(){state.md='';$('out').innerHTML='<p class="empty">Pick a scenario and run a review.</p>';$('tools').innerHTML='';$('chips').innerHTML='';$('meta').textContent=''}
+function showBanner(t){$('banner').textContent=t;$('banner').hidden=false}
+function hideBanner(){$('banner').hidden=true}
+function addTool(t){const d=document.createElement('div');d.className='tool';const a=Object.keys(t.args||{}).length?JSON.stringify(t.args):'';
+ d.innerHTML='<span class="tn">'+esc(t.name)+'('+esc(a)+')</span><span class="tr">'+esc(t.result||'')+'</span>';$('tools').appendChild(d)}
+function append(t){state.md+=t;$('out').innerHTML=mdRender(state.md);const c={high:0,medium:0,low:0};for(const m of state.md.matchAll(/^###\s*\[(high|medium|low)\]/gim))c[m[1].toLowerCase()]++;
+ $('chips').innerHTML=['high','medium','low'].filter(k=>c[k]).map(k=>'<span class="chip '+k+'">'+c[k]+' '+k+'</span>').join('')}
+
+function base(){return $('url').value.trim().replace(/\/$/,'')}
+function setStatus(kind,text){$('status').className='pill '+kind;$('status').lastChild.textContent=text}
+async function checkHealth(){if(state.mode!=='live'&&state.health===undefined)setStatus('','Checking backend');
+ try{const r=await fetch(base()+'/api/health',{signal:AbortSignal.timeout(2500)});const j=await r.json();state.health=j;setStatus('ok','Backend connected · model '+j.model)}
+ catch{state.health=null;setStatus('off','Backend not reachable')}return state.health}
+function setMode(m){state.mode=m;$('m-sim').classList.toggle('on',m==='sim');$('m-live').classList.toggle('on',m==='live');$('url').hidden=m!=='live';
+ $('run').textContent=m==='live'?'Run live review':'Run simulated review';if(m==='live')checkHealth();hideBanner()}
+$('m-sim').onclick=()=>setMode('sim');$('m-live').onclick=()=>setMode('live');$('url').onchange=checkHealth;
+
+const sleep=(ms,sig)=>new Promise((res,rej)=>{const t=setTimeout(res,ms);sig.addEventListener('abort',()=>{clearTimeout(t);rej(new DOMException('Aborted','AbortError'))},{once:true})});
+
+function heuristic(files){const out=['## Summary','','Heuristic simulation of your diff: pattern matching only, no model involved. Switch to Live for a real Copilot review.','','## Findings'];let n=0;
+ const add=(sev,title,loc,why)=>{if(n<8){out.push('### ['+sev+'] '+title+' — `'+loc+'`',why);n++}};
+ for(const h of findSecrets(files)){const i=h.indexOf(' ');add('high',h.slice(i+1),h.slice(0,i),'Possible secret in an added line. Rotate it and load it from the environment.')}
+ for(const[p,f]of Object.entries(files))for(const[ln,t]of f.lines){
+  if(/\beval\(|shell=True|verify=False|innerHTML\s*=/.test(t))add('high','Risky call',p+':'+ln,'`'+t.trim().slice(0,70)+'` is a common injection or TLS risk.');
+  else if(/TODO|FIXME/.test(t))add('low','Unfinished work marker',p+':'+ln,'Resolve or track the TODO before merging.');
+  else if(/console\.log|\bprint\(/.test(t))add('low','Debug output',p+':'+ln,'Remove stray debug output.')}
+ if(!n)out.push('No heuristic findings.');
+ out.push('','## Verdict',n?'Review the findings above.':'Nothing flagged by the heuristics.');return out.join('\n')}
+
+async function runSim(sig){const files=parseDiff(state.diff);
+ const list=Object.entries(files).map(([p,f])=>p+' (+'+f.add+' -'+f.del+')').join(', ')||'no files found in diff';
+ const sec=findSecrets(files);
+ for(const t of [{name:'list_changed_files',args:{},result:list},{name:'scan_for_secrets',args:{},result:sec.join(', ')||'no secrets found'}]){await sleep(350,sig);addTool(t)}
+ await sleep(300,sig);
+ const s=state.scenario,preset=s&&s.sim&&s.diff.trim()===state.diff.trim();
+ const text=preset?s.sim.md:heuristic(files);
+ for(let i=0;i<text.length;){const k=2+Math.floor(Math.random()*5);append(text.slice(i,i+k));i+=k;await sleep(12,sig)}}
+
+async function runLive(sig){
+ const res=await fetch(base()+'/api/review',{method:'POST',headers:{'Content-Type':'application/json'},signal:sig,
+  body:JSON.stringify({scenario:state.scenario.id,title:$('title').value,instructions:$('instr').value,diff:state.diff})});
+ if(!res.ok)throw new Error('Backend returned '+res.status);
+ const reader=res.body.getReader(),dec=new TextDecoder();let buf='',finished=false;
+ while(!finished){const{value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+  while((i=buf.indexOf('\n\n'))>=0){const chunk=buf.slice(0,i);buf=buf.slice(i+2);const line=chunk.split('\n').find(l=>l.startsWith('data:'));if(!line)continue;
+   const ev=JSON.parse(line.slice(5));
+   if(ev.type==='delta')append(ev.text);else if(ev.type==='tool')addTool(ev);else if(ev.type==='error')throw new Error(ev.message);else if(ev.type==='done'){finished=true;break}}}}
+
+function setRunning(on){state.running=on;$('run').disabled=on;$('stop').hidden=!on}
+async function run(){if(state.running)return;if(state.editing)syncEdit();
+ if(!state.diff.trim()){showBanner('Paste or pick a diff first.');return}
+ hideBanner();resetOut();setRunning(true);const ctl=new AbortController();state.abort=ctl;const t0=performance.now();let note='';
+ $('out').innerHTML='<p class="empty">Working…</p>';
+ try{if(state.mode==='live')await runLive(ctl.signal);else await runSim(ctl.signal)}
+ catch(e){if(ctl.signal.aborted)note=' · stopped';else{note=' · failed';showBanner(state.mode==='live'?'Live review failed: '+e.message+'. Is the backend running? Start it with: python server.py':'Simulation failed: '+e.message)}}
+ finally{setRunning(false);$('meta').textContent=(state.mode==='live'?'Live':'Simulated')+' · '+((performance.now()-t0)/1000).toFixed(1)+'s · '+state.md.length+' characters'+note;if(!state.md)$('out').innerHTML='<p class="empty">No output.</p>'}}
+$('run').onclick=run;$('stop').onclick=()=>state.abort&&state.abort.abort();
+
+$('url').value=location.protocol.startsWith('http')?location.origin:'http://127.0.0.1:8000';
+selectScenario(SCENARIOS[0]);
+setMode('sim');
+checkHealth().then(h=>{if(h)setMode('live')});
+</script>
+</body>
+</html>
